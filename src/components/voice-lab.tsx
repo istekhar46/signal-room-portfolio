@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, MessageSquare, Mic, Radio, RotateCcw } from "lucide-react";
+import { ArrowRight, MessageSquare, Mic, Plus, Radio, RotateCcw } from "lucide-react";
+import { LatencyPlayground } from "@/components/latency-playground";
+import { VoiceSystemsLab } from "@/components/voice-systems-lab";
 import { SignalSpectrogram, type SimulationSnapshot } from "@/components/signal-spectrogram";
 import { PORTFOLIO, type VoiceTopicId } from "@/data/portfolio";
+import { signalSound } from "@/lib/signal-sound";
 import type { AgentVisualState, TurnLatencyMetrics } from "@/lib/ui-actions";
 import { cn } from "@/lib/utils";
 
@@ -13,11 +16,12 @@ interface VoiceLabProps {
   agentState: AgentVisualState;
   connected: boolean;
   latestMetrics: TurnLatencyMetrics | null;
-  micBinsRef: React.MutableRefObject<Uint8Array>;
-  agentBinsRef: React.MutableRefObject<Uint8Array>;
+  micBinsRef: React.RefObject<Uint8Array>;
+  agentBinsRef: React.RefObject<Uint8Array>;
   highlighted: boolean;
   onStartVoice: () => void;
   onAskAbout: (prompt: string) => void;
+  onInspectArchitecture: () => void;
 }
 
 const PIPELINE_NODES: {
@@ -46,7 +50,10 @@ export function VoiceLab({
   highlighted,
   onStartVoice,
   onAskAbout,
+  onInspectArchitecture,
 }: VoiceLabProps) {
+  const [audioWorkbenchOpen, setAudioWorkbenchOpen] = useState(false);
+  const [workbenchMode, setWorkbenchMode] = useState<"spectrogram" | "latency">("spectrogram");
   const [sim, setSim] = useState<SimulationSnapshot>({
     active: false,
     phase: "idle",
@@ -101,17 +108,17 @@ export function VoiceLab({
     <section
       id="voice-lab"
       aria-labelledby="voice-lab-heading"
-      className="py-24 md:py-32 border-t border-[#2B303B]"
+      className="py-16 md:py-20 border-t border-[#2B303B]"
     >
       <div className="max-w-7xl mx-auto px-6 md:px-10">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-6">
           <h2
             id="voice-lab-heading"
-            className="font-serif text-3xl sm:text-4xl md:text-5xl font-medium tracking-[-0.02em] text-[#EFF0F1] max-w-2xl leading-[1.12]"
+            className="font-serif text-3xl sm:text-4xl md:text-[2.75rem] font-medium tracking-[-0.02em] text-[#EFF0F1] max-w-3xl leading-[1.2]"
           >
-            How a voice agent hears, thinks, and speaks.
+            A conversation, under pressure.
           </h2>
-          <div className="flex items-center gap-2 font-mono text-xs text-[#9499A3] telemetry-nums">
+          <div className={cn("items-center gap-2 font-mono text-xs text-[#9499A3] telemetry-nums", connected || sim.active ? "flex" : "hidden")}>
             <Radio
               className={cn(
                 "w-3.5 h-3.5",
@@ -127,12 +134,39 @@ export function VoiceLab({
                 ? `LIVE SESSION SYNC · STATE ${agentState.toUpperCase()}`
                 : sim.active
                   ? `SIMULATED CALL · ${sim.phase.toUpperCase()}`
-                  : "INTERACTIVE PIPELINE · SELECT ANY STAGE"}
+                  : "VOICE AI + DISTRIBUTED SYSTEMS"}
             </span>
           </div>
         </div>
 
-        {/* Calibrated signal schematic frame */}
+        <p className="mb-8 max-w-2xl text-base leading-relaxed text-[#C4C8D0]">
+          Interrupt a turn. Change its prompt. Deliver an event twice.
+          Explore the decisions that keep a voice system coherent when things change.
+        </p>
+        <VoiceSystemsLab />
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-[#9499A3]">The model is local. The engineering decisions come from building OpenCalls.</p>
+          <button type="button" onClick={onInspectArchitecture} className="inline-flex min-h-11 items-center gap-2 text-[#EFF0F1] hover:text-[#38D9A9]">Inspect the architecture<ArrowRight className="h-4 w-4" /></button>
+        </div>
+
+        <details
+          id="audio-workbench"
+          className="group mt-8 border-y border-[#3B4252]"
+          onToggle={(event) => {
+            const open = event.currentTarget.open;
+            setAudioWorkbenchOpen(open);
+            if (!open) setSim((previous) => ({ ...previous, active: false, phase: "idle", stageState: "idle", metrics: null }));
+          }}
+        >
+          <summary className="flex min-h-16 cursor-pointer list-none flex-wrap items-center justify-between gap-2 py-5 text-sm text-[#EFF0F1] hover:text-[#38D9A9]">
+            <span>Open the audio workbench</span>
+            <span className="flex items-center gap-3 text-xs text-[#9499A3]">
+              STFT spectrum, barge-in &amp; latency experiments
+              <Plus aria-hidden="true" className="h-4 w-4 shrink-0 text-[#38D9A9] group-open:rotate-45" />
+            </span>
+          </summary>
+          {audioWorkbenchOpen ? (
+
         <div
           className={cn(
             "bg-[#1A1D23] border border-[#2B303B] p-5 md:p-8 signal-grid transition-colors relative overflow-hidden",
@@ -279,14 +313,66 @@ export function VoiceLab({
             </div>
           </div>
 
-          {/* Live 60fps STFT Waterfall Spectrogram & Barge-In Simulator */}
-          <SignalSpectrogram
-            connected={connected}
-            agentState={agentState}
-            micBinsRef={micBinsRef}
-            agentBinsRef={agentBinsRef}
-            onSimUpdate={setSim}
-          />
+          {/* Dual-instrument mode switcher: STFT Waterfall vs Interactive Latency Feel Lab */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label="Voice Lab instruments"
+              className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#121418] border border-[#2B303B]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={workbenchMode === "spectrogram"}
+                onClick={() => {
+                  signalSound.playTick(720);
+                  setWorkbenchMode("spectrogram");
+                }}
+                className={cn(
+                  "px-3 py-1.5 font-mono text-[11px] cursor-pointer transition-colors",
+                  workbenchMode === "spectrogram"
+                    ? "bg-[#22262E] border border-[#38D9A9]/70 text-[#EFF0F1]"
+                    : "border border-transparent text-[#9499A3] hover:text-[#EFF0F1]"
+                )}
+              >
+                01 // STFT SPECTROGRAM &amp; BARGE-IN
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={workbenchMode === "latency"}
+                onClick={() => {
+                  signalSound.playTick(780);
+                  setWorkbenchMode("latency");
+                }}
+                className={cn(
+                  "px-3 py-1.5 font-mono text-[11px] cursor-pointer transition-colors",
+                  workbenchMode === "latency"
+                    ? "bg-[#22262E] border border-[#FF9F38]/75 text-[#FF9F38]"
+                    : "border border-transparent text-[#9499A3] hover:text-[#EFF0F1]"
+                )}
+              >
+                02 // LATENCY FEEL &amp; OTEL WATERFALL
+              </button>
+            </div>
+            <span className="font-mono text-[11px] text-[#9499A3]">
+              {workbenchMode === "spectrogram"
+                ? "REAL-TIME 60FPS FFT SPECTRUM"
+                : "INTERACTIVE TURN DELAY BENCHMARK"}
+            </span>
+          </div>
+
+          {workbenchMode === "spectrogram" ? (
+            <SignalSpectrogram
+              connected={connected}
+              agentState={agentState}
+              micBinsRef={micBinsRef}
+              agentBinsRef={agentBinsRef}
+              onSimUpdate={setSim}
+            />
+          ) : (
+            <LatencyPlayground />
+          )}
 
           {/* Active stage inspector + real/simulated latency bar */}
           <div className="mt-6 grid lg:grid-cols-[1.25fr_1fr] gap-6 pt-6 border-t border-[#2B303B]">
@@ -436,10 +522,10 @@ export function VoiceLab({
                       to trace streaming stages and barge-in cancellation.
                     </p>
                     <div className="grid grid-cols-4 border border-[#2B303B] font-mono text-xs text-[#9499A3]">
-                      <div className="p-2.5 border-r border-[#2B303B] bg-[#1A1D23]/60">VAD —</div>
-                      <div className="p-2.5 border-r border-[#2B303B] bg-[#1A1D23]/60">STT —</div>
-                      <div className="p-2.5 border-r border-[#2B303B] bg-[#1A1D23]/60">LLM —</div>
-                      <div className="p-2.5 bg-[#1A1D23]/60">TTS —</div>
+                      <div className="p-2.5 border-r border-[#2B303B] bg-[#1A1D23]/60">VAD --</div>
+                      <div className="p-2.5 border-r border-[#2B303B] bg-[#1A1D23]/60">STT --</div>
+                      <div className="p-2.5 border-r border-[#2B303B] bg-[#1A1D23]/60">LLM --</div>
+                      <div className="p-2.5 bg-[#1A1D23]/60">TTS --</div>
                     </div>
                     {!connected && (
                       <button
@@ -461,6 +547,8 @@ export function VoiceLab({
             </div>
           </div>
         </div>
+          ) : null}
+        </details>
       </div>
     </section>
   );

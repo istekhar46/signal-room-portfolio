@@ -1,4 +1,5 @@
 import { z } from "zod";
+import voiceOptions from "../../backend/voices.json";
 
 export const SectionIdSchema = z.enum([
   "hero",
@@ -115,6 +116,14 @@ export const UiActionSchema = z.discriminatedUnion("name", [
     args: z.object({}).default({}),
   }),
   z.object({
+    name: z.literal("start_autopilot_tour"),
+    args: z
+      .object({
+        startStep: z.number().int().min(0).max(4).optional(),
+      })
+      .default({}),
+  }),
+  z.object({
     name: z.literal("end_voice_session"),
     args: z
       .object({
@@ -171,26 +180,7 @@ export const AGENT_VOICES: {
   label: string;
   tone: string;
   voiceId: string;
-}[] = [
-  {
-    key: "sarah",
-    label: "Sarah",
-    tone: "Confident · Warm",
-    voiceId: "EXAVITQu4vr4xnSDxMaL",
-  },
-  {
-    key: "alice",
-    label: "Alice",
-    tone: "Crisp · Editorial",
-    voiceId: "Xb7hH8MSUJpSbSDYk0k2",
-  },
-  {
-    key: "bella",
-    label: "Bella",
-    tone: "Bright · Natural",
-    voiceId: "hpp4J3VqNfWAUOO0d1Us",
-  },
-];
+}[] = voiceOptions.map((voice) => ({ ...voice, key: AgentVoiceSchema.parse(voice.key) }));
 
 export const AGENT_PERSONAS: {
   id: AgentPersonaId;
@@ -264,6 +254,10 @@ export function formatActionSignature(action: UiAction): string {
       return `highlight_content("${action.args.targetId}")`;
     case "close_active_panel":
       return `close_active_panel()`;
+    case "start_autopilot_tour":
+      return action.args.startStep !== undefined
+        ? `start_autopilot_tour(step=${action.args.startStep})`
+        : `start_autopilot_tour()`;
     case "end_voice_session":
       return action.args.reason
         ? `end_voice_session("${action.args.reason}")`

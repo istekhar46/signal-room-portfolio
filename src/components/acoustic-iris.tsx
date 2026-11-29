@@ -7,12 +7,12 @@ import type { AgentVisualState } from "@/lib/ui-actions";
 
 interface JarvisCoreSceneProps {
   state: AgentVisualState;
-  micLevelRef: React.MutableRefObject<number>;
-  agentLevelRef: React.MutableRefObject<number>;
-  micBinsRef?: React.MutableRefObject<Uint8Array>;
-  agentBinsRef?: React.MutableRefObject<Uint8Array>;
-  pointerTargetRef: React.MutableRefObject<{ x: number; y: number }>;
-  hoveredRef: React.MutableRefObject<boolean>;
+  micLevelRef: React.RefObject<number>;
+  agentLevelRef: React.RefObject<number>;
+  micBinsRef?: React.RefObject<Uint8Array>;
+  agentBinsRef?: React.RefObject<Uint8Array>;
+  pointerTargetRef: React.RefObject<{ x: number; y: number }>;
+  hoveredRef: React.RefObject<boolean>;
   reducedMotion: boolean;
 }
 
@@ -584,11 +584,12 @@ function JarvisCoreScene({
 
 interface AcousticIrisProps {
   state: AgentVisualState;
-  micLevelRef: React.MutableRefObject<number>;
-  agentLevelRef: React.MutableRefObject<number>;
-  micBinsRef?: React.MutableRefObject<Uint8Array>;
-  agentBinsRef?: React.MutableRefObject<Uint8Array>;
+  micLevelRef: React.RefObject<number>;
+  agentLevelRef: React.RefObject<number>;
+  micBinsRef?: React.RefObject<Uint8Array>;
+  agentBinsRef?: React.RefObject<Uint8Array>;
   onActivate?: () => void;
+  activationLabel?: string;
 }
 
 export function AcousticIris({
@@ -598,6 +599,7 @@ export function AcousticIris({
   micBinsRef,
   agentBinsRef,
   onActivate,
+  activationLabel = "Start a live voice session",
 }: AcousticIrisProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pointerTargetRef = useRef({ x: 0, y: 0 });
@@ -661,9 +663,9 @@ export function AcousticIris({
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative w-full max-w-[390px] aspect-square mx-auto select-none"
-      role="img"
-      aria-label={`J.A.R.V.I.S.-inspired holographic voice core, current state: ${state}`}
+      className="relative w-full max-w-[228px] sm:max-w-[310px] lg:max-w-[390px] aspect-square mx-auto select-none"
+      role="group"
+      aria-label={`Interactive acoustic voice core, current state: ${state}`}
     >
       {/* Calibrated axis crosshairs */}
       <div
@@ -727,11 +729,7 @@ export function AcousticIris({
       )}
 
       {webglOk ? (
-        <div
-          onClick={onActivate}
-          className="relative z-10 w-full h-full cursor-pointer"
-          title="Click to activate voice session"
-        >
+        <div className="relative z-10 w-full h-full">
           <Canvas
             frameloop={inView ? "always" : "never"}
             dpr={[1, 2]}
@@ -753,14 +751,17 @@ export function AcousticIris({
               reducedMotion={reducedMotion}
             />
           </Canvas>
+          <button type="button" onClick={onActivate} aria-label={activationLabel} title={activationLabel} className="absolute inset-0 cursor-pointer rounded-full" />
         </div>
       ) : (
-        <div
+        <button
+          type="button"
           onClick={onActivate}
           className="relative z-10 w-full h-full grid place-items-center cursor-pointer"
+          aria-label={activationLabel}
         >
           <MiniAcousticIris state={state} size={240} />
-        </div>
+        </button>
       )}
     </div>
   );

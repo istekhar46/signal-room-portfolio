@@ -15,6 +15,8 @@ const shipporiMincho = Shippori_Mincho({
   weight: ["400", "500", "600", "700"],
   variable: "--font-mincho",
   display: "swap",
+  // Let unicode-range select the needed glyphs instead of preloading CJK files.
+  preload: false,
 });
 
 const jetbrainsMono = JetBrains_Mono({

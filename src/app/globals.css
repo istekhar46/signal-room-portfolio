@@ -282,6 +282,51 @@ summary::-webkit-details-marker {
   animation: voiceRippleExpand 1.65s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
+@keyframes loaderSpinCw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loaderSpinCcw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes loaderEqBar {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.loader-spin-cw {
+  transform-origin: center;
+  animation: loaderSpinCw 5.5s linear infinite;
+}
+
+.loader-spin-ccw {
+  transform-origin: center;
+  animation: loaderSpinCcw 3.8s linear infinite;
+}
+
+.loader-eq-bar {
+  transform-origin: center;
+  animation: loaderEqBar 0.85s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -291,7 +336,10 @@ summary::-webkit-details-marker {
   .hud-scan-drop,
   .signal-travel,
   .daw-wave-bar,
-  .voice-ripple {
+  .voice-ripple,
+  .loader-spin-cw,
+  .loader-spin-ccw,
+  .loader-eq-bar {
     animation: none !important;
   }
 }

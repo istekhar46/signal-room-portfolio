@@ -31,6 +31,7 @@ import { CommandPalette, type CommandItem } from "@/components/command-palette";
 import { ExperienceTimeline } from "@/components/experience-timeline";
 import { KineticCaptions, SignalScrollRail } from "@/components/kinetic-captions";
 import { ProjectsSection } from "@/components/projects-section";
+import { SignalBootLoader } from "@/components/signal-loader";
 import { SignalTerminal } from "@/components/signal-terminal";
 import { StackSignalMatrix } from "@/components/stack-signal-matrix";
 import { StagePanel, type ActivePanelState } from "@/components/stage-panel";
@@ -91,6 +92,11 @@ export function PortfolioShell() {
   const [selectedRoleId, setSelectedRoleId] = useState<RoleId>("opencalls");
   const [highlightedTarget, setHighlightedTarget] = useState<HighlightTarget | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [irisReady, setIrisReady] = useState(false);
+  const [bootDone, setBootDone] = useState(false);
+  const [loaderReplayKey, setLoaderReplayKey] = useState(0);
+
+  const heroAnimatedRef = useRef(false);
 
   const highlightTimerRef = useRef<number | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
@@ -554,9 +560,11 @@ export function PortfolioShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [autopilotIndex, stopAutopilotTour]);
 
-  // Line-by-line word-mask hero entrance (once on load)
+  // Line-by-line word-mask hero entrance (synced cleanly to boot shutter completion)
   useGSAP(
     () => {
+      if (!bootDone || heroAnimatedRef.current) return;
+      heroAnimatedRef.current = true;
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       gsap.from(".hero-line", {
         yPercent: 105,
@@ -570,12 +578,12 @@ export function PortfolioShell() {
         opacity: 0,
         duration: 0.56,
         stagger: 0.06,
-        delay: 0.22,
+        delay: 0.16,
         ease: "power3.out",
         clearProps: "transform,opacity",
       });
     },
-    { scope: rootRef }
+    { scope: rootRef, dependencies: [bootDone] }
   );
 
   const toggleSfx = useCallback(() => {
@@ -802,6 +810,18 @@ export function PortfolioShell() {
         },
       },
       {
+        id: "cmd-replay-loader",
+        group: "Voice & Quick Actions",
+        label: "Replay Signal Room Calibration Loader",
+        hint: "Boot HUD",
+        keywords: "loader boot calibrate preloader intro animation",
+        icon: "radio",
+        run: () => {
+          signalSound.playTick(760);
+          setLoaderReplayKey((k) => k + 1);
+        },
+      },
+      {
         id: "cmd-voice",
         group: "Voice & Quick Actions",
         label: "Talk to Istekhar's LiveKit Voice AI",
@@ -1001,6 +1021,13 @@ export function PortfolioShell() {
 
   return (
     <div ref={rootRef} className="min-h-screen bg-[#121418] text-[#EFF0F1] relative">
+      {/* Signal Room session calibration preloader */}
+      <SignalBootLoader
+        irisReady={irisReady}
+        replayKey={loaderReplayKey}
+        onComplete={() => setBootDone(true)}
+      />
+
       {/* Accessible skip link for keyboard navigation */}
       <a
         href="#main-content"
@@ -1113,7 +1140,11 @@ export function PortfolioShell() {
               <span
                 className={cn(
                   "w-2 h-2 rounded-full",
-                  statusLive ? "bg-[#38D9A9]" : "bg-[#9499A3]"
+                  livekit.serverConfigured === null
+                    ? "bg-[#FF9F38] signal-pulse"
+                    : statusLive
+                      ? "bg-[#38D9A9]"
+                      : "bg-[#9499A3]"
                 )}
               />
               <span>{statusText}</span>
@@ -1276,6 +1307,7 @@ export function PortfolioShell() {
                 agentLevelRef={livekit.agentLevelRef}
                 micBinsRef={livekit.micBinsRef}
                 agentBinsRef={livekit.agentBinsRef}
+                onReady={() => setIrisReady(true)}
                 onActivate={livekit.serverConfigured ? handleStartVoice : () => handleNavClick("voice-lab", false)}
                 activationLabel={livekit.serverConfigured ? "Start a live voice session" : "Explore the interactive call lab"}
               />
@@ -1299,7 +1331,29 @@ export function PortfolioShell() {
                 </span>
               </div>
 
-              {livekit.serverConfigured ? (
+              {livekit.serverConfigured === null ? (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mt-4 inline-flex items-center gap-2.5 px-3.5 py-2 border border-[#2B303B] bg-[#161920] font-mono text-[11px] text-[#9499A3]"
+                >
+                  <span className="inline-flex items-end gap-[2px] h-3" aria-hidden="true">
+                    <span
+                      className="loader-eq-bar w-[2px] h-2 bg-[#38D9A9]"
+                      style={{ animationDelay: "0ms" }}
+                    />
+                    <span
+                      className="loader-eq-bar w-[2px] h-3 bg-[#FF9F38]"
+                      style={{ animationDelay: "120ms" }}
+                    />
+                    <span
+                      className="loader-eq-bar w-[2px] h-2.5 bg-[#FF5A1F]"
+                      style={{ animationDelay: "240ms" }}
+                    />
+                  </span>
+                  <span>PROBING LIVEKIT CARRIER...</span>
+                </div>
+              ) : livekit.serverConfigured ? (
                 <>
               {/* Multi-Persona LiveKit Agent Mode Selector */}
               <div

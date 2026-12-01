@@ -168,10 +168,21 @@ export function AgentDock({
           transition={{ type: "spring", stiffness: 360, damping: 32 }}
           className="fixed bottom-0 left-0 right-0 z-50 bg-[#14171D] border-t border-[#3B4252] shadow-[0_-16px_42px_rgba(0,0,0,0.7)]"
         >
-          {/* Thinking scan bar */}
-          {agentState === "thinking" && (
+          {/* Carrier handshake / thinking / executing scan bar */}
+          {(agentState === "connecting" ||
+            agentState === "thinking" ||
+            agentState === "executing") && (
             <div className="h-[2px] w-full bg-[#22262E] overflow-hidden" aria-hidden="true">
-              <div className="h-full w-1/3 bg-[#FF9F38] scan-sweep" />
+              <div
+                className={cn(
+                  "h-full w-1/3 scan-sweep",
+                  agentState === "connecting"
+                    ? "bg-[#38D9A9]"
+                    : agentState === "executing"
+                      ? "bg-[#FF5A1F]"
+                      : "bg-[#FF9F38]"
+                )}
+              />
             </div>
           )}
 
@@ -380,15 +391,33 @@ export function AgentDock({
                 <div className="flex items-center gap-2 font-mono text-xs">
                   <span
                     className={cn(
-                      "font-semibold",
-                      agentState === "listening"
+                      "font-semibold inline-flex items-center gap-1.5",
+                      agentState === "listening" || agentState === "connecting"
                         ? "text-[#38D9A9]"
-                        : agentState === "speaking" || agentState === "executing"
+                        : agentState === "speaking" ||
+                            agentState === "executing" ||
+                            agentState === "thinking"
                           ? "text-[#FF9F38]"
                           : "text-[#9499A3]"
                     )}
                   >
-                    {STATE_LABEL[agentState]}
+                    <span>{STATE_LABEL[agentState]}</span>
+                    {(agentState === "connecting" || agentState === "thinking") && (
+                      <span className="inline-flex items-end gap-[2px] h-2.5" aria-hidden="true">
+                        <span
+                          className="loader-eq-bar w-[2px] h-2 bg-current"
+                          style={{ animationDelay: "0ms" }}
+                        />
+                        <span
+                          className="loader-eq-bar w-[2px] h-2.5 bg-current"
+                          style={{ animationDelay: "120ms" }}
+                        />
+                        <span
+                          className="loader-eq-bar w-[2px] h-1.5 bg-current"
+                          style={{ animationDelay: "240ms" }}
+                        />
+                      </span>
+                    )}
                   </span>
                   <span className="text-[#9499A3] hidden sm:inline">
                     ·{" "}

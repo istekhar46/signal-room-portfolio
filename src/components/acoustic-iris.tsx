@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { SignalCalibrationMark } from "@/components/signal-loader";
 import type { AgentVisualState } from "@/lib/ui-actions";
 
 interface JarvisCoreSceneProps {
@@ -590,6 +591,7 @@ interface AcousticIrisProps {
   agentBinsRef?: React.RefObject<Uint8Array>;
   onActivate?: () => void;
   activationLabel?: string;
+  onReady?: () => void;
 }
 
 export function AcousticIris({
@@ -600,13 +602,18 @@ export function AcousticIris({
   agentBinsRef,
   onActivate,
   activationLabel = "Start a live voice session",
+  onReady,
 }: AcousticIrisProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pointerTargetRef = useRef({ x: 0, y: 0 });
   const hoveredRef = useRef(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [webglOk, setWebglOk] = useState(true);
+  const [canvasReady, setCanvasReady] = useState(false);
   const [inView, setInView] = useState(true);
+
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -616,9 +623,15 @@ export function AcousticIris({
     try {
       const canvas = document.createElement("canvas");
       const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
-      if (!gl) setWebglOk(false);
+      if (!gl) {
+        setWebglOk(false);
+        setCanvasReady(true);
+        onReadyRef.current?.();
+      }
     } catch {
       setWebglOk(false);
+      setCanvasReady(true);
+      onReadyRef.current?.();
     }
     return () => mq.removeEventListener("change", handler);
   }, []);
@@ -730,27 +743,50 @@ export function AcousticIris({
 
       {webglOk ? (
         <div className="relative z-10 w-full h-full">
-          <Canvas
-            frameloop={inView ? "always" : "never"}
-            dpr={[1, 2]}
-            camera={{ position: [0, 0, 5.8], fov: 46 }}
-            gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+          {/* In-place calibrated oscilloscope loader while WebGL shaders compile */}
+          <div
+            aria-hidden={canvasReady}
+            className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 transition-opacity duration-300 ${
+              canvasReady ? "opacity-0" : "opacity-100"
+            }`}
           >
-            <ambientLight intensity={0.85} />
-            <pointLight position={[0, 0, 3]} intensity={2.6} color="#FF9F38" />
-            <pointLight position={[-3, 3, 2]} intensity={1.6} color="#38D9A9" />
-            <pointLight position={[3, -3, 2]} intensity={1.6} color="#FF5A1F" />
-            <JarvisCoreScene
-              state={state}
-              micLevelRef={micLevelRef}
-              agentLevelRef={agentLevelRef}
-              micBinsRef={micBinsRef}
-              agentBinsRef={agentBinsRef}
-              pointerTargetRef={pointerTargetRef}
-              hoveredRef={hoveredRef}
-              reducedMotion={reducedMotion}
-            />
-          </Canvas>
+            <SignalCalibrationMark size={108} />
+            <span className="font-mono text-[10px] tracking-wider text-[#9499A3]">
+              CALIBRATING WEBGL
+            </span>
+          </div>
+
+          <div
+            className={`w-full h-full transition-opacity duration-300 ${
+              canvasReady ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            <Canvas
+              frameloop={inView ? "always" : "never"}
+              dpr={[1, 2]}
+              camera={{ position: [0, 0, 5.8], fov: 46 }}
+              gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+              onCreated={() => {
+                setCanvasReady(true);
+                onReadyRef.current?.();
+              }}
+            >
+              <ambientLight intensity={0.85} />
+              <pointLight position={[0, 0, 3]} intensity={2.6} color="#FF9F38" />
+              <pointLight position={[-3, 3, 2]} intensity={1.6} color="#38D9A9" />
+              <pointLight position={[3, -3, 2]} intensity={1.6} color="#FF5A1F" />
+              <JarvisCoreScene
+                state={state}
+                micLevelRef={micLevelRef}
+                agentLevelRef={agentLevelRef}
+                micBinsRef={micBinsRef}
+                agentBinsRef={agentBinsRef}
+                pointerTargetRef={pointerTargetRef}
+                hoveredRef={hoveredRef}
+                reducedMotion={reducedMotion}
+              />
+            </Canvas>
+          </div>
           <button type="button" onClick={onActivate} aria-label={activationLabel} title={activationLabel} className="absolute inset-0 cursor-pointer rounded-full" />
         </div>
       ) : (

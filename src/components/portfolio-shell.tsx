@@ -33,6 +33,7 @@ import { KineticCaptions, SignalScrollRail } from "@/components/kinetic-captions
 import { ProjectsSection } from "@/components/projects-section";
 import { SignalBootLoader } from "@/components/signal-loader";
 import { SignalTerminal } from "@/components/signal-terminal";
+import { SiteFooter } from "@/components/site-footer";
 import { StackSignalMatrix } from "@/components/stack-signal-matrix";
 import { StagePanel, type ActivePanelState } from "@/components/stage-panel";
 import { VoiceLab } from "@/components/voice-lab";
@@ -1628,17 +1629,20 @@ export function PortfolioShell() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-[#2B303B] py-8 px-6 md:px-10 text-xs text-[#9499A3]">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <span>
-            {PORTFOLIO.person.name} · {PORTFOLIO.person.role}
-          </span>
-          <span className="font-mono">
-            LIVEKIT WEBRTC · ELEVENLABS TTS · NEXT.JS · THREE.JS · MOTION · GSAP
-          </span>
-        </div>
-      </footer>
+      {/* Studio Footer */}
+      <SiteFooter
+        navLinks={NAV_LINKS}
+        dockVisible={dockVisible}
+        voiceConfigured={livekit.serverConfigured}
+        voiceConnected={livekit.connected}
+        onSelectSection={(id) => handleNavClick(id as NavId, false)}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenTerminal={() => setTerminalOpen(true)}
+        onStartAutopilot={() => startAutopilotTour(0)}
+        onStartVoice={() => {
+          void handleStartVoice();
+        }}
+      />
 
       {/* Agentic Ghost Cursor + Sightline Targeting Beam */}
       <AgentAutopilotCursor target={ghostTarget} />
